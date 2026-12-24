@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=393,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Zelig · Light 重设计</title>
+<style>
+body{margin:0}
+.zl canvas{display:block;width:393px;height:852px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:pointer}
+
+html,body{background:#fff9f5;overflow:hidden;overscroll-behavior:none}
+</style>
+</head>
+<body>
+<div class="zl" style="width: 393px; height: 852px; position: relative; overflow: hidden; background: #fff9f5">
+<canvas width="786" height="1704" aria-label="按住说话演示，或点击输入栏自动输入后发送。上下滑动切换人物。"></canvas>
+</div>
+<script>
+class DCLogic { constructor() { this.props = {}; } }
+class Component extends DCLogic {
+  componentDidMount() { this.boot(); }
+  componentWillUnmount() { this.dead = true; cancelAnimationFrame(this.raf); }
+  refRoot = (el) => { this.root = el; };
+  renderVals() { return { refRoot: this.refRoot }; }
+  boot() {
+    if (this.booted || !this.root) return; this.booted = true;
+    const self = this, root = this.root, $ = (q) => root.querySelector(q);
+    const freeze = this.props.freeze || 'live';
+    const rm = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+    const still = () => !!(rm && rm.matches);
+    const C = $('canvas'), make = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
+/* ---- unchanged drawing code from Zelig_Layout.html: flow, capsule, wave, panel, paint, composer ---- */
+const {sin,cos,sqrt,exp,PI}=Math,tau=PI*2,white='#221c31',font=' "PingFang SC","Noto Sans SC","Noto Sans CJK SC","Hiragino Sans GB",sans-serif'
+function txt(s,x,y,z=15,k=white,a='left',b=400){c.fillStyle=k;c.font=Math.round(b/100)*100+' '+z+'px'+font;c.textAlign=a;c.fillText(s,x,y)}
+function box(x,y,w,h,r,k,stroke=false){c.beginPath();c.roundRect(x,y,w,h,r);c.fillStyle=c.strokeStyle=k;stroke?c.stroke():c.fill()}
+function line(d,k=white,w=1.5){c.strokeStyle=k;c.lineWidth=w;c.stroke(new Path2D(d))}
+function dot(x,y,r,k){c.fillStyle=k;c.beginPath();c.arc(x,y,r,0,tau);c.fill()}
+function fog(x,y,r,k){let g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,k);g.addColorStop(1,k.slice(0,7)+'00');c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2)}
+function ease(x){x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
+let c=C.getContext('2d')
+const layer=make(786,1704),lc=layer.getContext('2d')
+const W=120,H=260,off=make(W,H),ctx=off.getContext('2d'),im=ctx.createImageData(W,H),pix=im.data
+const gr=make(786,1704),gc=gr.getContext('2d'),noise=gc.createImageData(786,1704)
+for(let i=0;i<noise.data.length;i+=4){let f=Math.imul(i/4,2654435761)>>>0;f=Math.imul(f^(f>>>16),2246822519)>>>0;noise.data[i]=noise.data[i+1]=noise.data[i+2]=f&1?255:0;noise.data[i+3]=(f>>>24)*.068}gc.putImageData(noise,0,0)
+function flow(z){
+ let angle=.99+.53*sin(z*.77),ca=cos(angle),sa=sin(angle)
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+ let X=x/W-.5,Y=(y/H-.4)*2.17
+ let u=ca*X+sa*Y,v=ca*Y-sa*X
+ let i=(y*W+x)*4
+ let a=u+.23*sin(3.4*v+z)+.105*cos(5.6*v-1.5*z+u*2)
+ let b=v+.22*cos(3.5*u-z+v*2)+.12*sin(5*a+z)
+ let d=a+.16*sin(4.8*b+z*.59),e=b+.12*sin(5*d-z*1.5)
+ let f=.69*sin(3.93*d+z*.53)+.51*cos(4.7*e-z*.64)+.26*cos(6*d+3*e-z)+.11*sin(8*b+z)
+ let blue=exp(-((f+.55)**2)/.112),hot=ease((f+.19)/.66),coral=exp(-((f-.19)**2)/.129),gold=ease((f-.26)/.83)
+ if(!theme){
+ let intensity=.44*blue+.31*hot+.5*coral+.12*gold+.34*exp(-((f-.07)**2)/.009)
+ pix[i]=244-93*intensity;pix[i+1]=249-19*intensity;pix[i+2]=255-16*intensity;pix[i+3]=255;continue}
+ let xx=x/W,yy=y/H
+ let lower=ease((yy-.39)*2.7)
+ let cool=ease((.71-xx+.135*f-.055*sin(z+yy*6))*1.78)*lower
+ let q=.62*lower, blush=ease((f+.36)*1.2)
+ let R=244+10*blush-46*blue+8*coral,G=226-32*blush-40*blue-123*coral,B=232-84*blush+18*blue-3*coral
+ R=R*(1-q)+q*255;G=G*(1-q)+q*103;B=B*(1-q)+q*151
+ pix[i]=R*(1-cool)+(139+37*coral)*cool;pix[i+1]=G*(1-cool)+(165+14*blue)*cool;pix[i+2]=B*(1-cool)+(249-8*blue)*cool;pix[i+3]=255
+ }
+ for(let pass=0;pass<2;pass++){for(let j=0;j<H;j++)for(let i=1;i<W-1;i++){let n=(j*W+i)*4;for(let k=n;k<n+3;k++)pix[k]=(pix[k-4]+2*pix[k]+pix[k+4])/4}for(let k=W*4;k<pix.length-W*4;k++)pix[k]=(pix[k-W*4]+2*pix[k]+pix[k+W*4])/4}
+ ctx.putImageData(im,0,0);c.save();c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';c.drawImage(off,-5,-8,403,868);c.restore()
+ let l=c.createLinearGradient(0,0,0,852);for(let [k,v] of [[0,'#fffaf3df'],[.26,'#fff9f555'],[.56,'#fffaf626'],[.8,'#fff6ee11'],[1,'#fff9f699']])l.addColorStop(k,v)
+ box(0,0,393,852,0,l);c.drawImage(gr,0,0,393,852)
+}
+function capsule(w,h,y,p,tx,ty){
+ let x=196.5-w/2,top=y-h/2
+ let grad=c.createLinearGradient(x,top,x+w,top+h);['#'+hues[theme][2],'#'+hues[theme][1]+'a0','#ffffff58','#'+hues[theme][0]].forEach((k,i)=>grad.addColorStop(i/3,k))
+ c.save();c.shadowColor='#4f315023';c.shadowBlur=34;c.shadowOffsetY=10;box(x,top,w,h,h/2,'#ffffffd6');c.restore();c.save();c.clip()
+ fog(x+15,top,96,'#'+hues[theme][1]+'49');fog(x+w-15,top+h,96,'#'+hues[theme][0]+'65')
+ fade(p,()=>{fog(tx-16,ty-14,72,'#'+hues[theme][1]+'b3');fog(tx+16,ty+11,65,'#'+hues[theme][0]+'e5');fog(tx,ty,24,'#ffffff99')})
+ c.restore();c.lineWidth=1+p*.75;box(x,top,w,h,h/2,grad,true)
+}
+function fade(o,fn){if(o<=0)return;c.save();c.globalAlpha*=o;fn();c.restore()}
+const mid=(s,y,z,w=500,k=white)=>txt(s,196.5,y,z,k,'center',w)
+let theme=0,pics=[],shift=0
+const hues=[['00c6df','00edf5','b1ffff'],['96A8EC','ff4280','ffbb88']],ink=hues.map(p=>p.map(h=>[0,2,4].map(j=>parseInt(h.slice(j,j+2),16))))
+function glow(x,y,rx,ry,color){c.save();c.translate(x,y);c.scale(1,ry/rx);fog(0,0,rx,color);c.restore()}
+theme=1
+let query='周六下午在纽约，想找人安静看摄影展，看完一起喝杯咖啡。',list=[0,1],hint='',stage='idle',mode='展'
+const names=['Mia','Evan'],warm='#734136'
+function wave(x,y,t,k,m=0){
+ let cx=3+3.3*sin(t*3.4)
+ for(let i=0;i<7;i++){let h=(5+16*sin((i+.5)*PI/7)*(.61+.39*sin(8*t-i*1.25)))*k;if(m>0)h=h*(1-m)+(5+12*exp(-((i-cx)**2)/1.8))*k*m;box(x+(i-3)*5*k-1.5*k,y-h/2,3*k,h,1.5*k,!theme?['#236a6a','#1b5b5b','#194f58','#194857','#1a4b5c','#234d6c','#3d4f74'][i]:['#a05a44','#955648','#814d52','#573d50','#654f7c','#5c5a8f','#4b5c8b'][i])}
+}
+function words(s){
+ if(s==='周六下午在纽约，想找人安静看摄影展，看完一起喝杯咖啡。')return ['周六下午在纽约，','想找人安静看摄影展，','看完一起喝杯咖啡。']
+ return s.match(/.{1,12}/gu)||['']
+}
+let press=0,lx=280,ly=457,draft=null,sent=false
+function place(d){let s=1-.029*press;c.translate(196,404+d*568);c.scale(s,s);c.translate(-196,-210)}
+function panel(i,t){
+ let id=list[i],name=names[id],d=i-shift
+ let a=theme?'#ff3886':'#00edfa',b=theme?'#8797eb':'#0099b2',h=theme?'#ffbd89':'#adffff'
+ let sx=202+44*sin(t*1.55+i*2),gx=265+34*cos(t*1.55+i*2)
+ c.save();c.globalAlpha*=1-ease(Math.abs(d))*.45
+ place(d)
+ glow(sx,479,133,65,a+'87');glow(sx,481,85,25,a+'b9');glow(385-sx,-64,113,66,b+'69')
+ let grad=c.createLinearGradient(30,274,362,480)
+ ;['#fffefbdc','#ffffffcb','#fffdfbcf','#fffcf5da'].forEach((v,j)=>grad.addColorStop(j/3,v))
+ c.save();c.shadowColor='#6145602d';c.shadowBlur=56;c.shadowOffsetY=16;box(29,-62,335,544,34,grad);c.restore();c.save();c.clip()
+ c.save();c.beginPath();c.rect(29,-62,335,336);c.clip()
+ if(pics[id]&&pics[id].naturalWidth)c.drawImage(pics[id],28,-62,337,337)
+ c.restore()
+ glow(380-sx,286,147,12,b+'32')
+ glow(gx,472,205,153,b+'5c')
+ glow(gx,478,145,69,a+'ad')
+ glow(gx,478,109,20,a+'dc')
+ glow(gx,480,69,5,h+'ad')
+ glow(358,425,38,90,a+'31')
+ fade(press,()=>{fog(lx,ly-194,96,a+'54');fog(lx,ly-194,31,h+'56')})
+ c.drawImage(gr,0,-62,393,852);c.restore()
+ let rim=c.createLinearGradient(29,-62,364,482)
+ ;['#fffffffa','#ffffffcb','#ffffff89',b+'65','#ffffffba'].forEach((v,j)=>rim.addColorStop(j/4,v))
+ c.lineWidth=1.2;box(29,-62,335,544,34,rim,true)
+ txt(name,57,328,32,white,'left',600)
+ txt(id?'30':'28',id?144:123,327,18,'#584c60')
+ txt('纽约   ·   周六下午   ·   摄影展',58,358,15,theme?'#8e412a':'#006068')
+ txt(id?'喜欢慢慢逛，看完一起去附近':'我习惯安静看展，出来以后',57,406,17)
+ txt(id?'喝杯拿铁吧。':'去咖啡馆聊聊最喜欢的照片。',57,432,17)
+ c.restore()
+}
+function paint(t,hold,rel,tx=165,ty=722){
+ let active=hold>=0,waiting=rel>=0
+ let p=active?ease(hold/.25)*(1-ease(rel/.28)):0,g=ease(rel/.35),reply=ease((rel-.64)/.16),enter=ease((rel-.76)/.3)
+ stage=rel>=1.06?'result':waiting?'find':active?'listen':'idle'
+ c.setTransform(2,0,0,2,0,0);c.lineCap=c.lineJoin='round'
+ box(0,0,393,852,0,'#fff9f5')
+ let z=.48*t+.36*Math.max(0,hold)+g*.45
+ flow(z)
+ box(0,0,393,852,0,'rgba(255,251,247,'+(.04+reply*.78)+')')
+ let power=p+g*(1-reply)*.55
+ fade(power,()=>{
+ let e=c.createLinearGradient(0,0,393,852)
+ for(let i=0;i<12;i++){let a=i*.82+t*2.2;e.addColorStop(i/11,!theme?'rgb('+Math.round(50+50*sin(a))+','+Math.round(181+73*sin(a))+','+Math.round(200+55*sin(a))+')':'rgb('+Math.round(158+97*sin(a))+','+Math.round(153+45*cos(a+1))+','+Math.round(170-84*sin(a))+')')}
+ for(let [w,o] of [[42,.045],[26,.08],[13,.13],[8,.23],[4,.58],[2,.98]]){
+ c.save();c.globalAlpha*=o;c.lineWidth=w*(1+.09*sin(t*8));box(2,2,389,848,40,e,true);c.restore()}
+ })
+ fade(1-reply,()=>{
+ fog(192,405,240,'#fff9f0a0')
+ c.save();c.shadowColor='#fff9f399';c.shadowBlur=14
+ if(!active&&!waiting){
+ for(let x of [42,351]){dot(x,76,22,'#ffffff88');c.beginPath();c.arc(x,76,21.5,0,tau);c.lineWidth=1;c.strokeStyle='#ffffffad';c.stroke()}
+ line('M35 73h14M35 79h9',white,1.6)
+ line('M348 80Q344 78 344 75A6 6 0 1 1 350 81L345 82L346 79M356 73Q361 76 358 80L359 83L354 81H352',white,1.35)
+ txt('晚上好。',20,501,32,white,'left',700)
+ txt('我能为你做什么？',20,535,17,'#514657')
+ }
+ else{
+ let n=waiting?query.length:Math.floor(1+hold*7.8),a=words(query),r=[]
+ for(let part of a){if(n>0)r.push(part.slice(0,n));n-=part.length}
+ r=r.slice(-3)
+ r.forEach((s,i)=>mid(s,411+(i-(r.length-1)/2)*40,24,550))
+ }
+ c.restore()
+ let width=177+76*p-48*g,by=716-10*p
+ if(!active&&!waiting){width=353;by=786}
+ else if(sent&&!active){width=353-224*g;by=786-70*g}
+ capsule(width,active||waiting?58:56,by,p,Math.min(tx,196+width/2-22),by+Math.max(-16,Math.min(16,ty-786)))
+ if(waiting&&!sent){wave(196,by,t,1.75,g);fade(1-g,()=>mid('松开查找',773,14))}
+ else if(waiting){let a=t*5;c.beginPath();c.arc(156,by,7,a,a+4.6);c.strokeStyle=warm;c.lineWidth=2;c.stroke();txt('正在查找',173,by+6,16)}
+ else if(active){wave(196,by,t,1.75);mid('松开查找',773,14)}
+ else{composer(by,true)}
+ })
+ fade(reply,()=>{
+ wave(39,92,t,1)
+ txt(hint||('找到 '+list.length+' 位看展搭子。'),66,100,21,white,'left',610)
+ dot(351,92,17,'#4c324110');line('M346 87l10 10m0 -10l-10 10',white,1.7)
+ })
+ fade(enter,()=>{
+ let main=c;c=lc;c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,786,1704);c.setTransform(2,0,0,2,0,0);c.lineCap=c.lineJoin='round'
+ c.save();c.translate(0,-14*(1-enter))
+ if(enter<.97)c.filter='blur('+(1-enter)*8+'px)'
+ for(let j=0;j<list.length;j++)if(Math.abs(shift-j)<=1)panel(j,t)
+ c.restore()
+ /* soft edges instead of a hard clip: fade out above the card top and toward the input bar */
+ let m=c.createLinearGradient(0,0,0,852);[[0,'#0000'],[100,'#0000'],[132,'#000f'],[688,'#000f'],[754,'#0000'],[852,'#0000']].forEach(([y,k])=>m.addColorStop(y/852,k))
+ c.globalCompositeOperation='destination-in';c.fillStyle=m;c.fillRect(0,0,393,852);c.globalCompositeOperation='source-over'
+ c=main;c.save();c.setTransform(1,0,0,1,0,0);c.drawImage(layer,0,0);c.restore()
+
+ if(!list.length){mid('换个时间或地点再试试。',410,19)}
+ capsule(353,56,786,0,0,0)
+ composer(786,false)
+ })
+}
+function composer(y,empty){
+ c.save();c.translate(0,y)
+ line('M41 0H55M48 -7V7','#60556b',1.6)
+ if(draft!==null){
+ c.font='400 16px'+font;let w=c.measureText(draft).width,x=76-Math.max(0,w-232)
+ c.save();c.beginPath();c.rect(70,-14,244,28);c.clip();txt(draft,x,6,16,white);c.restore()
+ if(Math.floor(performance.now()/530)%2===0)box(x+w+2,-10,1.6,20,.8,white)
+ dot(343,0,16,'#362941');line('M343 7V-7M337 -1l6 -6 6 6','#ffffff',1.9)
+ }else{
+ if(empty)txt('说点什么…',76,6,16,'#64586a')
+ c.lineWidth=1.8;box(339,-10,8,14,4,white,true)
+ line('M335 -1a8 8 0 0 0 16 0M343 7v4',white,1.8)
+ }
+ c.restore()
+}
+pics = ['./mia.jpg', './evan.jpg'].map(src => { let a = new Image(); a.src = src; return a; });
+/* ---- interaction, as in Zelig_Layout.html ---- */
+const sample=query,now=()=>performance.now()/1000
+let down=null,start=null,release=null,target=0,X=180,Y=713,previous=0,shiftV=0,vy=0,pY=0,pT=0
+function reset(){start=release=null;shift=target=shiftV=0;hint='';query=sample;list=[0,1];typing=draft=null;sent=false}
+const drafts=[sample,'周六下午在纽约看摄影展，看完想喝杯拿铁。','那周日下午呢？']
+let typing=null,typedAt=0,typeN=0
+function edit(){if(typing!==null){typedAt=-1e3;return}typing=drafts[typeN++%drafts.length];typedAt=now();draft=''}
+function send(){let q=typing;typing=draft=null;start=null;find(q);sent=true}
+function find(q){
+ query=q;shift=target=shiftV=0;release=now();hint=''
+ list=/周日|星期天|周天|晚上|上午|伦敦|北京|上海|波士顿|跑步|游戏|电影|音乐会|周[一二三四五]|不想看展/.test(q)||!/展|摄影|咖啡|拿铁|evan|mia/i.test(q)?[]:/拿铁|evan/i.test(q)?[1]:/mia|聊聊/i.test(q)?[0]:[0,1]
+ if(!list.length)hint='示例中没有符合的人。'
+ else if(!/展|摄影/.test(q))hint='找到 '+list.length+' 位搭子。'
+}
+function point(e){let r=C.getBoundingClientRect();X=(e.clientX-r.left)*393/r.width;Y=(e.clientY-r.top)*852/r.height}
+let lastScroll=-1
+C.onwheel=e=>{if(stage==='result'&&list.length>1&&Math.abs(e.deltaY)>4){e.preventDefault();if(now()-lastScroll>.55)target=e.deltaY>0?1:0;lastScroll=now()}}
+C.oncontextmenu=e=>e.preventDefault()
+C.onpointerdown=e=>{
+ if(down||stage==='find')return
+ point(e);C.setPointerCapture(e.pointerId);down=[X,Y,e.pointerId];vy=0;pY=Y;pT=now()
+ if(draft===null&&(stage==='idle'||stage==='result')&&Y>754&&Y<818&&X>314&&X<375){reset();start=now()}
+}
+C.onpointermove=e=>{if(down&&down[2]===e.pointerId){point(e);let tt=now();if(tt-pT>.004){vy=vy*.3+.7*(Y-pY)/(tt-pT);pY=Y;pT=tt}}}
+C.onpointercancel=()=>{if(start!==null&&release===null)reset();down=null}
+C.onpointerup=e=>{
+ if(!down||e.pointerId!==down[2])return
+ point(e);let [x,y]=down;down=null
+ if(start!==null&&release===null){find(sample);return}
+ if(y>754&&y<818&&x>18&&x<375){if(draft!==null&&x>314)send();else if(x>=70)edit();return}
+ if(draft!==null&&Math.abs(Y-y)<10){typing=draft=null;return}
+ if(stage==='idle')return
+ if(stage!=='result')return
+ if(y<125&&x>317){reset();typeN=0;return}
+
+ if(list.length>1&&x>=29&&x<=364&&y>=132&&y<=700&&Math.abs(Y-y)>=10){let v=now()-pT>.08?0:vy,go=Math.abs(v)>420?v<0:Math.abs(Y-y)>32?Y<y:null
+  if(go!==null)target=Math.max(0,Math.min(list.length-1,target+(go?1:-1)));shiftV=Math.max(-7,Math.min(7,-v/568));return}
+ if(list.length>1&&target===0&&x>=29&&x<=364&&y>676&&y<=700){target=1;return}
+
+
+}
+function frame(){
+ let t=now(),drag=list.length>0&&down&&stage==='result'&&down[1]>131&&down[1]<700&&down[0]>=29&&down[0]<=364
+ if(typing!==null)draft=typing.slice(0,Math.max(0,Math.floor((t-typedAt)*12)))
+ press+=((drag?1:0)-press)*(1-exp(-18*(t-previous)))
+ if(drag){lx=X;ly=Y;shift=Math.max(0,Math.min(list.length-1,target+(down[1]-Y)/568))}
+ else if(still()){shift=target;shiftV=0}
+ else{let dt=Math.min(.05,t-previous);shiftV+=(210*(target-shift)-24*shiftV)*dt;shift+=shiftV*dt;if(Math.abs(target-shift)<.0005&&Math.abs(shiftV)<.005){shift=target;shiftV=0}}previous=t
+ paint(still()?0:t,start===null?-1:(release??t)-start,release===null?-1:t-release,Math.min(306,Math.max(87,X)),Y)
+ if(!self.dead)self.raf=requestAnimationFrame(frame)
+}
+const ready = Promise.all(pics.map(a => a.decode().catch(() => {}))).then(() => (document.fonts && document.fonts.ready) || null);
+if (freeze === 'live') { ready.then(frame); return; }
+/* key frames: one fixed moment of the same paint() */
+ready.then(() => {
+  if (freeze === 'home') paint(1.2, -1, -1);
+  else if (freeze === 'listen') paint(2.6, 4.2, -1, 196, 706);
+  else { find(sample); paint(3.4, 4.2, 2.2); }
+});
+  }
+}
+const proto = new Component();
+proto.props = { freeze: 'live' };
+proto.refRoot(document.querySelector('.zl'));
+proto.componentDidMount();
+</script>
+</body>
+</html>
